@@ -30,4 +30,6 @@ jobs:
           sudo apt-get update >/dev/null && sudo apt-get install -y git build-essential cmake libtool python3 libssl-dev ninja-build redis-tools >/dev/null
           ./x.py build -j$(nproc) --ninja 2>&1 | tail -5
       - name: Stream tests
-        run: ./x.py test go build -run 'TestStream' -v 2>&1 | grep -E "^(=== RUN|--- FAIL|--- PASS: TestStream/XPENDING|ok|FAIL|PASS)" | grep -v "=== RUN" | tail -40
+        run: |
+          ./x.py test go build -run 'TestStream' -v > /tmp/go.out 2>&1 || echo "go test exit $?"
+          grep -E -- "--- FAIL|XPENDING_on_a_missing|^(ok|FAIL)\s" /tmp/go.out | tail -40
