@@ -1,0 +1,33 @@
+name: xpending-check
+on:
+  pull_request:
+jobs:
+  unfixed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/gocase/go.mod
+      - name: The new test against the nightly binary (current master)
+        run: |
+          sudo apt-get install -y redis-tools >/dev/null
+          id=$(docker create apache/kvrocks:nightly)
+          mkdir -p /tmp/old && docker cp $id:/bin/kvrocks /tmp/old/kvrocks 2>/dev/null || docker cp $id:/usr/bin/kvrocks /tmp/old/kvrocks
+          /tmp/old/kvrocks --version
+          cd tests/gocase
+          go test -timeout=600s ./unit/type/stream/ -run 'TestStream/XPENDING_on_a_missing' -v \
+            -binPath=/tmp/old/kvrocks -cliPath=$(which redis-cli) -workspace=$PWD/workspace 2>&1 | tail -30 || true
+  fixed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/gocase/go.mod
+      - name: Build
+        run: |
+          sudo apt-get update >/dev/null && sudo apt-get install -y git build-essential cmake libtool python3 libssl-dev ninja-build redis-tools >/dev/null
+          ./x.py build -j$(nproc) --ninja 2>&1 | tail -5
+      - name: Stream tests
+        run: ./x.py test go build -run 'TestStream' -v 2>&1 | grep -E "^(=== RUN|--- FAIL|--- PASS: TestStream/XPENDING|ok|FAIL|PASS)" | grep -v "=== RUN" | tail -40
