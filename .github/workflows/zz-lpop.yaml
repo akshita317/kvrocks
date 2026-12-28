@@ -12,4 +12,4 @@ jobs:
           docker pull -q apache/kvrocks:nightly
           mkdir -p /tmp/nb; id=$(docker create apache/kvrocks:nightly); docker cp $id:/bin/kvrocks /tmp/nb/kvrocks || docker cp $id:/usr/bin/kvrocks /tmp/nb/kvrocks; /tmp/nb/kvrocks --version
           ./x.py test go /tmp/nb -v -run 'TestList$/pop_commands_return_empty' > /tmp/o.txt 2>&1 || true
-          grep -a -v "^ok\|no test files\|testing: warning" /tmp/o.txt | tail -40
+          grep -a -A14 "=== RUN.*pop_commands\|list_test.go:7[0-9][0-9]\|tcp_client" /tmp/o.txt | head -60
