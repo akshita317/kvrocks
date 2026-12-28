@@ -726,7 +726,7 @@ func testList(t *testing.T, configs util.KvrocksServerConfigs) {
 		require.Equal(t, []string{}, rdb.RPopCount(ctx, "listcount", 0).Val())
 	})
 
-	t.Run("LPOP/RPOP/LMPOP/BRPOP/BLMPOP return empty string elements as empty strings, not nil", func(t *testing.T) {
+	t.Run("pop commands return empty string elements as empty strings, not nil", func(t *testing.T) {
 		rd := srv.NewTCPClient()
 		defer func() { require.NoError(t, rd.Close()) }()
 		mustRead := func(lines ...string) {

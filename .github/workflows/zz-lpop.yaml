@@ -11,16 +11,5 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools >/dev/null
           docker pull -q apache/kvrocks:nightly
           mkdir -p /tmp/nb; id=$(docker create apache/kvrocks:nightly); docker cp $id:/bin/kvrocks /tmp/nb/kvrocks || docker cp $id:/usr/bin/kvrocks /tmp/nb/kvrocks; /tmp/nb/kvrocks --version
-          ./x.py test go /tmp/nb -v -run 'TestList$/LPOP.RPOP.LMPOP' > /tmp/o.txt 2>&1 || true
+          ./x.py test go /tmp/nb -v -run 'TestList$/pop_commands_return_empty' > /tmp/o.txt 2>&1 || true
           grep -a -v "^ok\|no test files\|testing: warning" /tmp/o.txt | tail -40
-  fixed:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
-        with: {go-version-file: tests/gocase/go.mod}
-      - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools ninja-build >/dev/null
-          ./x.py build -j$(nproc) --ninja build 2>&1 | tail -2
-          ./x.py test go build -v -run 'TestList|TestLTRIM|TestZipList|TestRPOPLPUSH|TestPotentialDataRace' > /tmp/o.txt 2>&1; echo "go test exit $?"
-          grep -a -E "empty string|^--- |^(ok|FAIL)\s.*type/list" /tmp/o.txt | head -20; grep -a -A15 "^--- FAIL\|    --- FAIL" /tmp/o.txt | head -60
