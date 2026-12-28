@@ -20,5 +20,5 @@ jobs:
         with: {go-version-file: tests/gocase/go.mod}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools ninja-build >/dev/null
-          ./x.py build -j$(nproc) --ninja --unittest=false build 2>&1 | tail -3 || ./x.py build -j$(nproc) build 2>&1 | tail -3
+          ./x.py build -j$(nproc) --ninja build 2>&1 | tail -3
           ./x.py test go build -run 'TestList' 2>&1 | grep -a -E "^\s+--- FAIL|^(ok|FAIL|---)" | head -40
