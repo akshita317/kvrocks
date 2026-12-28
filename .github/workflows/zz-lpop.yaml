@@ -8,10 +8,10 @@ jobs:
       - uses: actions/setup-go@v6
         with: {go-version-file: tests/gocase/go.mod}
       - run: |
-          sudo apt-get install -y -qq redis-tools >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools >/dev/null
           docker pull -q apache/kvrocks:nightly
           id=$(docker create apache/kvrocks:nightly); docker cp $id:/bin/kvrocks /tmp/kvrocks || docker cp $id:/usr/bin/kvrocks /tmp/kvrocks; ls -la /tmp/kvrocks
-          cd tests/gocase && go test ./unit/type/list/ -run 'TestList$' -binPath=/tmp/kvrocks -cliPath=$(which redis-cli) -workspace=/tmp/ws 2>&1 | grep -a -E "^\s+(--- FAIL|list_test.go|Error:|expected|actual|[-+]\")|^(ok|FAIL)" | head -40 || true
+          cd tests/gocase && go test ./unit/type/list/ -run 'TestList$' -binPath=/tmp/kvrocks -cliPath=$(which redis-cli) -workspace=/tmp/ws 2>&1 | grep -a -E "^\s+(--- FAIL|list_test.go|Error:|expected|actual|[-+]\")|^(ok|FAIL)" | head -40; go test -v ./unit/type/list/ -run 'TestList$/LPOP.RPOP.LMPOP' -binPath=/tmp/kvrocks -cliPath=$(which redis-cli) -workspace=/tmp/ws2 2>&1 | grep -a -E "list_test.go|Error:|expected|actual|--- |^(ok|FAIL)" | head -30 || true
   fixed:
     runs-on: ubuntu-24.04
     steps:
@@ -21,4 +21,4 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools ninja-build >/dev/null
           ./x.py build -j$(nproc) --ninja build 2>&1 | tail -3
-          ./x.py test go build -run 'TestList' 2>&1 | grep -a -E "^\s+--- FAIL|^(ok|FAIL|---)" | head -40
+          cd tests/gocase && go test -v ./unit/type/list/ -binPath=$GITHUB_WORKSPACE/build/kvrocks -cliPath=$(which redis-cli) -workspace=/tmp/ws 2>&1 | grep -a -E "empty string|--- FAIL|^(ok|FAIL)" | head -40
