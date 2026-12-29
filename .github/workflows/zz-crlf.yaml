@@ -1,5 +1,5 @@
 name: zz-crlf
-on: pull_request
+on: [push, pull_request]
 jobs:
   unfixed:
     runs-on: ubuntu-24.04
