@@ -1,0 +1,32 @@
+name: zz-sort
+on: pull_request
+jobs:
+  unfixed:
+    runs-on: ubuntu-24.04
+    services:
+      redis:
+        image: redis:8.4
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with: {go-version-file: tests/gocase/go.mod}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools >/dev/null
+          echo "--- redis 8.4:"; redis-cli rpush dst a b; for c in "sort missing" "sort_ro missing" "sort missing store dst" "exists dst"; do echo "> $c"; redis-cli $c; done
+          docker pull -q apache/kvrocks:nightly
+          mkdir -p /tmp/nb; id=$(docker create apache/kvrocks:nightly); docker cp $id:/bin/kvrocks /tmp/nb/kvrocks; /tmp/nb/kvrocks --version
+          ./x.py test go /tmp/nb -v -run 'TestSortMissingKey' > /tmp/o.txt 2>&1 || true
+          grep -a -A16 "=== RUN.*TestSortMissingKey" /tmp/o.txt | head -30
+  fixed:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with: {go-version-file: tests/gocase/go.mod}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools ninja-build clang-format-18 >/dev/null
+          clang-format-18 --dry-run --Werror src/commands/cmd_key.cc && echo "clang-format ok"
+          ./x.py build -j$(nproc) --ninja build 2>&1 | tail -1
+          ./x.py test go build -v -run 'Sort' > /tmp/o.txt 2>&1; echo "go test exit $?"
+          grep -a -E "MissingKey|^--- |^(ok|FAIL)\s.*sort" /tmp/o.txt | head -20; grep -a -A15 "^--- FAIL\|    --- FAIL" /tmp/o.txt | head -60
