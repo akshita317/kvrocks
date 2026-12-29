@@ -1,0 +1,32 @@
+name: zz-crlf
+on: pull_request
+jobs:
+  unfixed:
+    runs-on: ubuntu-24.04
+    services:
+      redis:
+        image: redis:8.4
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with: {go-version-file: tests/gocase/go.mod}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools >/dev/null
+          echo "--- redis 8.4:"; printf '*3\r\n$9\r\nnosuchcmd\r\n$4\r\na\r\nb\r\n$3\r\nc\nd\r\n*1\r\n$4\r\nping\r\n' | timeout 2 nc 127.0.0.1 6379 | od -c | head -8
+          docker pull -q apache/kvrocks:nightly
+          mkdir -p /tmp/nb; id=$(docker create apache/kvrocks:nightly); docker cp $id:/bin/kvrocks /tmp/nb/kvrocks; /tmp/nb/kvrocks --version
+          ./x.py test go /tmp/nb -v -run 'TestProtocolNetwork/error_replies' > /tmp/o.txt 2>&1 || true
+          grep -a -A16 "=== RUN.*error_replies" /tmp/o.txt | head -30
+  fixed:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with: {go-version-file: tests/gocase/go.mod}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools ninja-build clang-format-18 >/dev/null
+          clang-format-18 --dry-run --Werror src/server/redis_reply.cc && echo "clang-format ok"
+          ./x.py build -j$(nproc) --ninja build 2>&1 | tail -1
+          ./x.py test go build -v -run 'TestProtocol|TestScripting|TestUnknown|TestCommand' > /tmp/o.txt 2>&1; echo "go test exit $?"
+          grep -a -E "error_replies|^--- |^(ok|FAIL)\s.*(protocol|scripting|command)" /tmp/o.txt | head -20; grep -a -A15 "^--- FAIL\|    --- FAIL" /tmp/o.txt | head -60
